@@ -92,6 +92,35 @@ rustup update
 # install claude
 curl -fsSL https://claude.ai/install.sh | bash
 
+# Install hunk (diff review)
+curl -fsSL https://hunk.dev/install.sh | sh
+
+# Install herdr (terminal multiplexer for coding agents)
+curl -fsSL https://herdr.dev/install.sh | sh
+
+# Install pup (Datadog CLI for AI agents)
+if ! command -v pup >/dev/null 2>&1; then
+  echo "Installing pup..."
+  if command -v jq >/dev/null 2>&1; then
+    PUP_LATEST_URL=$(curl -s https://api.github.com/repos/DataDog/pup/releases/latest | jq -r '.assets[] | select(.name | contains("Linux_x86_64.tar.gz") and (contains(".sbom") | not)) | .browser_download_url')
+  else
+    # Fallback without jq
+    PUP_LATEST_URL=$(curl -s https://api.github.com/repos/DataDog/pup/releases/latest | grep -o '"browser_download_url": "[^"]*Linux_x86_64\.tar\.gz"' | grep -v sbom | head -1 | cut -d '"' -f 4)
+  fi
+  if [ -n "$PUP_LATEST_URL" ]; then
+    curl -L -o /tmp/pup.tar.gz "$PUP_LATEST_URL"
+    mkdir -p "$HOME/.local/bin"
+    tar -xzf /tmp/pup.tar.gz -C "$HOME/.local/bin"
+    chmod +x "$HOME/.local/bin/pup"
+    rm /tmp/pup.tar.gz
+    echo "pup installed successfully"
+  else
+    echo "Warning: Could not fetch pup latest release URL"
+  fi
+else
+  echo "pup is already installed."
+fi
+
 # Install Go
 if ! command -v go >/dev/null 2>&1; then
   echo "Installing Go..."

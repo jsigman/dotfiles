@@ -8,6 +8,7 @@ if [[ "$TERM" == "xterm-ghostty" ]]; then
     export COLORTERM=truecolor
 fi
 
+export PATH="$HOME/.local/bin:$PATH"
 eval "$(starship init bash)"
 eval "$(direnv hook bash)"
 
@@ -43,3 +44,9 @@ fi
 
 # Time zone
 export TZ="America/New_York"
+. "$HOME/.cargo/env"
+
+# opam configuration
+test -r /home/johnnysigman/.opam/opam-init/init.sh && . /home/johnnysigman/.opam/opam-init/init.sh > /dev/null 2> /dev/null || true
+
+. "$HOME/.local/bin/env"
