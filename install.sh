@@ -37,9 +37,6 @@ cd "$CLONE_DIR" && python3 install.py
 mkdir -p "$HOME/.local/bin"
 curl -sS https://starship.rs/install.sh | sh -s -- -y --bin-dir "$HOME/.local/bin"
 
-# Install other utilities
-sudo add-apt-repository ppa:rmescandon/yq -y
-
 # Function to check if NVIDIA drivers are installed
 check_nvidia_drivers() {
   if ! command -v nvidia-smi &>/dev/null; then
@@ -75,7 +72,13 @@ sudo nvidia-xconfig --preserve-busid --enable-all-gpus
 
 # Install necessary packages
 sudo apt update && sudo apt install -y \
-  pandoc direnv tmux texlive-latex-base yq fd-find build-essential sqlite3 libvterm-dev bat
+  pandoc direnv tmux texlive-latex-base fd-find build-essential sqlite3 libvterm-dev bat
+
+# Install yq (mikefarah, latest). The apt/PPA version is too old for the monorepo's
+# .gitlab/discover-services-v2.sh. Installed to /usr/bin because /usr/bin precedes
+# ~/.local/bin and /usr/local/bin on PATH.
+sudo curl -sSL "https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64" -o /usr/bin/yq
+sudo chmod +x /usr/bin/yq
 
 # Install docker-compose
 if ! command -v docker-compose >/dev/null 2>&1; then
@@ -119,6 +122,17 @@ if ! command -v pup >/dev/null 2>&1; then
   fi
 else
   echo "pup is already installed."
+fi
+
+# Install crane (container registry CLI, used by appeals `make start`)
+if ! command -v crane >/dev/null 2>&1; then
+  echo "Installing crane..."
+  mkdir -p "$HOME/.local/bin"
+  curl -sSL "https://github.com/google/go-containerregistry/releases/latest/download/go-containerregistry_Linux_x86_64.tar.gz" |
+    tar -xzf - -C "$HOME/.local/bin" crane
+  chmod +x "$HOME/.local/bin/crane"
+else
+  echo "crane is already installed."
 fi
 
 # Install Go

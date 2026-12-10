@@ -17,6 +17,10 @@ next_workspace     = "alt+n"
 tab_bar_right = [{ type = "hostname" }]
 confirm_close = true
 
+[ui.toast]
+delivery = "terminal"
+delay_seconds = 1
+
 [ui.sidebar.agents]
 rows = [["state_icon", "machine", "workspace", "tab"], ["agent"]]
 
