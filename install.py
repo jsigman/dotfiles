@@ -1,5 +1,7 @@
 import os
+import shutil
 import sys
+import time
 
 
 def get_operating_system():
@@ -43,10 +45,27 @@ def link_folder(source_path, target_path):
     os.makedirs(target_path, exist_ok=True)
 
 
+BACKUP_DIR = os.path.expanduser("~/dotfiles_backup")
+
+
+def backup_existing_file(target_path):
+    relative_path = os.path.relpath(target_path, start=os.path.expanduser("~"))
+    backup_path = os.path.join(BACKUP_DIR, relative_path)
+    os.makedirs(os.path.dirname(backup_path), exist_ok=True)
+    if os.path.lexists(backup_path):
+        backup_path = f"{backup_path}.{int(time.time())}"
+    shutil.move(target_path, backup_path)
+    print(f"Backed up {target_path} to {backup_path}")
+
+
 def link_file(source_path, target_path):
-    if os.path.exists(target_path):
-        print(f"File exists at {target_path}")
+    if os.path.islink(target_path):
+        if os.path.realpath(target_path) == source_path:
+            print(f"Already linked: {target_path}")
+            return
         os.remove(target_path)
+    elif os.path.lexists(target_path):
+        backup_existing_file(target_path)
 
     os.symlink(source_path, target_path)
     print(f"Installed file from: {source_path}")

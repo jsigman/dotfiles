@@ -15,20 +15,62 @@ export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/go/bin:$PATH"
 # inside one step aborts only that step. Failures are collected and reported at the end.
 # Core steps (clone, linking dotfiles, base apt packages) stay outside `optional`
 # so that a failure there still stops the script.
+#
+# Each step's full output is saved to $LOG_DIR/<step>.log (overwritten every run) and a
+# summary of every step is printed at the end. To re-run only some steps:
+#   ONLY="dvc fzf" bash ~/dotfiles/install.sh
+LOG_DIR="$HOME/.cache/dotfiles-install"
+mkdir -p "$LOG_DIR"
 FAILED_STEPS=()
+OK_STEPS=()
+SKIPPED_STEPS=()
 optional() {
   local name="$1"
   shift
+  if [ -n "${ONLY:-}" ] && [[ " $ONLY " != *" $name "* ]]; then
+    SKIPPED_STEPS+=("$name")
+    return 0
+  fi
   echo "=== $name ==="
-  if (
+  local status
+  (
     set -e -o pipefail
     "$@"
-  ); then
+  ) 2>&1 | tee "$LOG_DIR/$name.log"
+  status=${PIPESTATUS[0]}
+  if [ "$status" -eq 0 ]; then
     echo "=== $name: ok ==="
+    OK_STEPS+=("$name")
   else
     echo "=== $name: FAILED (continuing) ==="
     FAILED_STEPS+=("$name")
   fi
+}
+
+print_summary() {
+  { set +x; } 2>/dev/null
+  echo
+  echo "=============== INSTALL SUMMARY ==============="
+  echo "OK      (${#OK_STEPS[@]}): ${OK_STEPS[*]:-none}"
+  if [ "${#SKIPPED_STEPS[@]}" -gt 0 ]; then
+    echo "SKIPPED (${#SKIPPED_STEPS[@]}, not in ONLY): ${SKIPPED_STEPS[*]}"
+  fi
+  if [ "${#FAILED_STEPS[@]}" -eq 0 ]; then
+    echo "FAILED  (0): none"
+  else
+    echo "FAILED  (${#FAILED_STEPS[@]}): ${FAILED_STEPS[*]}"
+    local step
+    for step in "${FAILED_STEPS[@]}"; do
+      echo
+      echo "--- $step: last lines of $LOG_DIR/$step.log ---"
+      tail -n 5 "$LOG_DIR/$step.log"
+    done
+    echo
+    echo "Full logs: $LOG_DIR/<step>.log"
+    echo "Re-run just the failed steps (safe to repeat):"
+    echo "  ONLY=\"${FAILED_STEPS[*]}\" bash ~/dotfiles/install.sh"
+  fi
+  echo "================================================"
 }
 
 # Check for unattended-upgrades process
@@ -302,7 +344,4 @@ add_bookmarks() {
 optional "bookmarks" add_bookmarks
 
 echo "Installation and configuration completed."
-if [ "${#FAILED_STEPS[@]}" -gt 0 ]; then
-  echo "WARNING: these optional steps failed: ${FAILED_STEPS[*]}"
-  echo "Re-run ~/dotfiles/install.sh after fixing, or run the failing step by hand."
-fi
+print_summary
