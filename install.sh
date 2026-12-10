@@ -37,38 +37,50 @@ cd "$CLONE_DIR" && python3 install.py
 mkdir -p "$HOME/.local/bin"
 curl -sS https://starship.rs/install.sh | sh -s -- -y --bin-dir "$HOME/.local/bin"
 
-# Function to check if NVIDIA drivers are installed
-check_nvidia_drivers() {
-  if ! command -v nvidia-smi &>/dev/null; then
-    echo "NVIDIA drivers are not installed."
-    return 1
+# Detect whether an NVIDIA GPU is physically attached (PCI vendor ID 0x10de)
+has_nvidia_gpu() {
+  if command -v lspci &>/dev/null; then
+    lspci -n | grep -qi ' 10de:' && return 0
+  fi
+  grep -qsi '^0x10de' /sys/bus/pci/devices/*/vendor
+}
+
+if has_nvidia_gpu; then
+  # Function to check if NVIDIA drivers are installed
+  check_nvidia_drivers() {
+    if ! command -v nvidia-smi &>/dev/null; then
+      echo "NVIDIA drivers are not installed."
+      return 1
+    else
+      echo "NVIDIA drivers are already installed."
+      return 0
+    fi
+  }
+
+  # Function to get the latest NVIDIA driver version
+  get_latest_nvidia_driver() {
+    apt-cache search nvidia-driver | grep -oP 'nvidia-driver-[0-9]+' | sort -V | tail -n1
+  }
+  NVIDIA_DRIVER_VERSION="nvidia-driver-560"
+
+  # Check and install NVIDIA drivers if needed
+  if ! check_nvidia_drivers; then
+    echo "Installing NVIDIA drivers..."
+    sudo apt update
+    if [ -z "$NVIDIA_DRIVER_VERSION" ]; then
+      NVIDIA_DRIVER_VERSION=$(get_latest_nvidia_driver)
+    fi
+    sudo apt install -y $NVIDIA_DRIVER_VERSION
+    echo "Installed $NVIDIA_DRIVER_VERSION"
   else
-    echo "NVIDIA drivers are already installed."
-    return 0
+    echo "NVIDIA drivers are already installed. Skipping installation."
   fi
-}
 
-# Function to get the latest NVIDIA driver version
-get_latest_nvidia_driver() {
-  apt-cache search nvidia-driver | grep -oP 'nvidia-driver-[0-9]+' | sort -V | tail -n1
-}
-NVIDIA_DRIVER_VERSION="nvidia-driver-560"
-
-# Check and install NVIDIA drivers if needed
-if ! check_nvidia_drivers; then
-  echo "Installing NVIDIA drivers..."
-  sudo apt update
-  if [ -z "$NVIDIA_DRIVER_VERSION" ]; then
-    NVIDIA_DRIVER_VERSION=$(get_latest_nvidia_driver)
-  fi
-  sudo apt install -y $NVIDIA_DRIVER_VERSION
-  echo "Installed $NVIDIA_DRIVER_VERSION"
+  # Configure Nvidia for display
+  sudo nvidia-xconfig --preserve-busid --enable-all-gpus
 else
-  echo "NVIDIA drivers are already installed. Skipping installation."
+  echo "No NVIDIA GPU detected. Skipping NVIDIA driver install and configuration."
 fi
-
-# Configure Nvidia for display
-sudo nvidia-xconfig --preserve-busid --enable-all-gpus
 
 # Install necessary packages
 sudo apt update && sudo apt install -y \
